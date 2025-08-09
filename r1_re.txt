@@ -1,0 +1,521 @@
+<configuration-text>
+## Last changed: 2025-08-06 21:09:48 PDT
+version 24.4R1-S2.9;
+groups {
+    member0 {
+        system {
+            host-name r1_re;
+            backup-router 10.49.191.254;
+        }
+        interfaces {
+            fxp0 {
+                unit 0 {
+                    family inet {
+                        address 10.49.161.194/19;
+                    }
+                }
+            }
+        }
+    }
+    global {
+        system {
+            root-authentication {
+                encrypted-password "$1$ZUlES4dp$OUwWo1g7cLoV/aMWpHUnC/";
+            }
+            login {
+                class wheel {
+                    permissions snmp;
+                }
+                user regress {
+                    uid 928;
+                    class superuser;
+                    shell csh;
+                    authentication {
+                        encrypted-password "$1$kPU..$w.4FGRAGanJ8U4Yq6sbj7.";
+                    }
+                }
+                user remote {
+                    uid 2000;
+                    class super-user;
+                }
+            }
+            services {
+                netconf {
+                    ssh;
+                }
+                ssh {
+                    root-login allow;
+                }
+                finger;
+                ftp;
+                rlogin;
+                telnet;
+                xnm-clear-text;
+            }
+            domain-name englab.juniper.net;
+            domain-search [ englab.juniper.net juniper.net jnpr.net ];
+            time-zone America/Los_Angeles;
+            debugger-on-break;
+            dump-on-panic;
+            authentication-order [ password radius ];
+            name-server {
+                10.49.32.95;
+                10.49.32.97;
+            }
+            radius-server {
+                10.48.144.16 secret "$9$TQ/t1IcSrKAt0IRheK8X7VYgaZDm5zNdiqmTn6";
+                10.48.144.17 secret "$9$GqUqf3nCApOPfQn690ORhSeWL7-boZDylsgoGHk";
+            }
+            syslog {
+                host log {
+                    kernel info;
+                    any notice;
+                    pfe info;
+                    interactive-commands any;
+                }
+                file messages {
+                    kernel info;
+                    any notice;
+                    authorization info;
+                    pfe info;
+                    archive world-readable;
+                }
+                file security {
+                    interactive-commands any;
+                    archive world-readable;
+                }
+            }
+            processes {
+                routing enable;
+                ntp enable;
+                management enable;
+                watchdog enable;
+                snmp enable;
+                inet-process enable;
+                mib-process enable;
+            }
+            ntp {
+                boot-server 66.129.255.75;
+                server 66.129.255.75;
+                server 172.29.131.60;
+                server 172.29.135.60;
+            }
+        }
+        chassis {
+            dump-on-panic;
+        }
+        snmp {
+            location "Systest lab";
+            contact "Jay Lloyd";
+            interface fxp0.0;
+            community public {
+                authorization read-only;
+            }
+            community private {
+                authorization read-write;
+            }
+        }
+        routing-options {
+            static {
+                /* corperate and alpha net */
+                route 172.16.0.0/12 {
+                    next-hop 10.49.191.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* eng lab nets */
+                route 192.168.0.0/16 {
+                    next-hop 10.49.191.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* IT Networks */
+                route 10.0.0.0/8 {
+                    next-hop 10.49.191.254;
+                    retain;
+                    no-readvertise;
+                }
+                /* Sacramento */
+                route 66.129.0.0/16 {
+                    next-hop 10.49.191.254;
+                    retain;
+                    no-readvertise;
+                }
+            }
+        }
+    }
+    isis-delay {
+        services {
+            rpm {
+                twamp {
+                    server {
+                        authentication-mode none;
+                        light;
+                    }
+                }
+            }
+        }
+        protocols {
+            isis {
+                interface &lt;*&gt; {
+                    delay-measurement {
+                        normalize interval 200 offset 1;
+                        advertisement {
+                            periodic {
+                                threshold 100;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+apply-groups [ global member0 isis-delay ];
+system {
+    ports {
+        console log-out-on-disconnect;
+    }
+}
+chassis {
+    network-services enhanced-ip;
+}
+interfaces {
+    ge-0/0/0 {
+        unit 0 {
+            family inet {
+                address 192.168.12.0/31;
+            }
+            family iso;
+            family mpls {
+                maximum-labels 16;
+            }
+        }
+    }
+    ge-0/0/1 {
+        unit 0 {
+            family inet {
+                address 192.168.13.0/31;
+            }
+            family iso;
+            family mpls {
+                maximum-labels 16;
+            }
+        }
+    }
+    ge-0/0/2 {
+        unit 0 {
+            family inet {
+                address 192.168.14.0/31;
+            }
+            family iso;
+            family mpls {
+                maximum-labels 16;
+            }
+        }
+    }
+    lo0 {
+        unit 0 {
+            family inet {
+                address 1.1.1.1/32;
+            }
+            family iso {
+                address 49.0001.0001.0001.0001.00;
+            }
+        }
+        unit 1 {
+            family inet {
+                address 50.0.0.1/32;
+            }
+        }
+    }
+}
+policy-options {
+    policy-statement exp-anycast-sr {
+        term nodesid {
+            from {
+                interface lo0.0;
+                route-filter 1.1.1.1/32 exact;
+            }
+            then {
+                prefix-segment {
+                    algorithm 128 index 11 node-segment;
+                    index 101;
+                    node-segment;
+                }
+                accept;
+            }
+        }
+        then reject;
+    }
+    policy-statement lb {
+        then {
+            load-balance per-packet;
+        }
+    }
+    policy-statement vpn1-exp {
+        term lo0 {
+            from interface lo0.1;
+            then {
+                community add rt1;
+                community add color200;
+                accept;
+            }
+        }
+        then reject;
+    }
+    policy-statement vpn1-imp {
+        term ok {
+            from {
+                protocol bgp;
+                community rt1;
+            }
+            then accept;
+        }
+        then reject;
+    }
+    community color200 members color:0:200;
+    community rt1 members target:100:1;
+}
+routing-instances {
+    vpn1 {
+        instance-type vrf;
+        interface lo0.1;
+        route-distinguisher 1.1.1.1:1;
+        vrf-import vpn1-imp;
+        vrf-export vpn1-exp;
+    }
+}
+routing-options {
+    flex-algorithm 128 {
+        color 128;
+        use-transport-class;
+    }
+    route-distinguisher-id 1.1.1.1;
+    resolution {
+        preserve-nexthop-hierarchy;
+    }
+    router-id 1.1.1.1;
+    autonomous-system 100;
+    transport-class {
+        auto-create;
+        name tc100 {
+            color 100;
+        }
+    }
+    inactive: dynamic-tunnels {
+        eodn {
+            spring-te {
+                use-transport-class;
+                source-routing-path-template {
+                    dyn-templ-base color 200;
+                }
+                destination-networks {
+                    8.0.0.0/8;
+                }
+            }
+        }
+    }
+    forwarding-table {
+        export lb;
+    }
+}
+protocols {
+    bfd {
+        sbfd {
+            local-discriminator-ip 1.1.1.1;
+        }
+    }
+    bgp {
+        group ibgp {
+            type internal;
+            local-address 1.1.1.1;
+            family inet {
+                unicast;
+            }
+            family inet-vpn {
+                unicast;
+            }
+            neighbor 8.8.8.8;
+        }
+    }
+    isis {
+        interface ge-0/0/0.0 {
+            level 1 disable;
+            point-to-point;
+        }
+        interface ge-0/0/1.0 {
+            level 1 disable;
+            point-to-point;
+        }
+        interface ge-0/0/2.0 {
+            level 1 disable;
+            point-to-point;
+        }
+        interface lo0.0;
+        source-packet-routing {
+            srgb start-label 1000 index-range 1000;
+            flex-algorithm 128;
+        }
+        level 2 wide-metrics-only;
+        traffic-engineering {
+            l3-unicast-topology;
+            advertisement always;
+        }
+        export exp-anycast-sr;
+    }
+    ldp {
+        interface ge-0/0/1.0;
+        interface lo0.0;
+    }
+    mpls {
+        lsp-external-controller pccd;
+        admin-groups {
+            red 1;
+            blue 10;
+            green 3;
+        }
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+        interface ge-0/0/2.0;
+    }
+    source-packet-routing {
+        traceoptions {
+            file spring.txt;
+            flag all;
+        }
+        segment-list r7-cmp-pri {
+            compute;
+            r3 ip-address 3.3.3.3;
+            r6 {
+                ip-address 6.6.6.6;
+                loose;
+            }
+        }
+        segment-list wr7-sl2 {
+            compute;
+            r5 {
+                ip-address 5.5.5.5;
+                loose;
+            }
+            r7 ip-address 7.7.7.7;
+        }
+        segment-list wr7-sl1 {
+            r7 label 1107;
+        }
+        compute-profile r8-1-p {
+            maximum-computed-segment-lists 1;
+        }
+        compute-profile dyn-cmpprof-base {
+            no-label-stack-compression;
+            maximum-computed-segment-lists 8;
+            metric-type {
+                igp;
+            }
+        }
+        compute-profile r7-1-p {
+            no-label-stack-compression;
+            maximum-computed-segment-lists 16;
+            metric-type {
+                delay {
+                    minimum;
+                }
+            }
+        }
+        compute-profile r8-flex-p {
+            admin-group exclude blue;
+            algorithm 128;
+            metric-type {
+                igp;
+            }
+        }
+        compute-profile r7-cmp-pri {
+            admin-group exclude blue;
+            compute-segment-list r7-cmp-pri;
+            metric-type {
+                igp;
+            }
+        }
+        compute-profile wr7-cmp1 {
+            no-label-stack-compression;
+            maximum-computed-segment-lists 2;
+            metric-type {
+                igp;
+            }
+        }
+        source-routing-path r8-1 {
+            to 8.8.8.8;
+            color 100;
+            primary {
+                r8-1-p {
+                    compute {
+                        r8-1-p;
+                    }
+                }
+            }
+        }
+        source-routing-path r7-1 {
+            to 7.7.7.7;
+            color 100;
+            primary {
+                r7-1-p {
+                    bfd-liveness-detection {
+                        sbfd;
+                        minimum-interval 1000;
+                        multiplier 3;
+                    }
+                    compute {
+                        r7-1-p;
+                    }
+                }
+            }
+        }
+        source-routing-path r8-flex {
+            to 8.8.8.8;
+            color 228;
+            primary {
+                r8-flex-p {
+                    compute {
+                        r8-flex-p;
+                    }
+                }
+            }
+        }
+        inactive: source-routing-path r7-2 {
+            to 7.7.7.7;
+            color 100;
+            primary {
+                r7-cmp-pri-dummy {
+                    compute {
+                        r7-cmp-pri;
+                    }
+                }
+            }
+        }
+        source-routing-path wr7-1 {
+            to 7.7.7.7;
+            color 300;
+            binding-sid 1000009;
+            primary {
+                wr7-sl1 weight 70;
+                wr7-sl2-dummy {
+                    weight 30;
+                    compute {
+                        wr7-cmp1;
+                    }
+                }
+            }
+        }
+        source-routing-path-template dyn-templ-base {
+            primary {
+                dyn-sl-base {
+                    compute {
+                        dyn-cmpprof-base;
+                    }
+                }
+            }
+        }
+        use-transport-class;
+    }
+}
+</configuration-text>
